@@ -1,0 +1,31 @@
+{
+  "name": "5003-rrt",
+  "version": "1.0.0",
+  "description": "5003 RRT File Search Tool — read-only DSM File Station search CLI (single file, zero dependency)",
+  "bin": {
+    "5003-rrt": "./5003-rrt.mjs"
+  },
+  "files": [
+    "5003-rrt.mjs",
+    "install.sh",
+    "install.ps1",
+    "SHA256SUMS",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "os": [
+    "win32",
+    "darwin",
+    "linux"
+  ],
+  "keywords": [
+    "synology",
+    "dsm",
+    "file-station",
+    "cli",
+    "search"
+  ],
+  "license": "MIT"
+}
