@@ -1,10 +1,11 @@
 ﻿<#
-  5003 RRT · Windows 一键安装
-  用法（PowerShell）：
-    irm https://raw.githubusercontent.com/OWNER/REPO/main/install.ps1 | iex
-  可选参数（下载后本地执行时）：
+  5003 RRT · Windows 一键安装（对 PS 5.1 代理环境做了兼容）
+  用法：
+    $w=New-Object Net.WebClient;$w.Proxy=$null;iex $w.DownloadString('https://raw.githubusercontent.com/Samwang-afk/5003-rrt/main/install.ps1')
+  或（PowerShell 7）：
+    irm https://raw.githubusercontent.com/Samwang-afk/5003-rrt/main/install.ps1 | iex
+  可选参数（下载后本地执行）：
     .\install.ps1 -BaseUrl http://127.0.0.1:8080 -InstallDir D:\tmp\rrt -SkipSelfTest
-  做的事：找 Node（没有就下便携版）→ 下工具 → 校验 SHA256 → 装启动器 → 配 PATH → 自检
 #>
 param(
   [string]$BaseUrl = $env:RRT_BASE_URL,
@@ -16,6 +17,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
 
 function Say([string]$tag, [string]$msg, [string]$color) {
   if (-not $color) { $color = "Gray" }
@@ -23,7 +25,23 @@ function Say([string]$tag, [string]$msg, [string]$color) {
 }
 function Die([string]$msg) { Write-Host ("  [x] " + $msg) -ForegroundColor Red; exit 1 }
 
-if (-not $BaseUrl) { $BaseUrl = "https://raw.githubusercontent.com/OWNER/REPO/main" }
+# 关键：PS 5.1 的 Invoke-WebRequest 会走系统(WinINET)代理，这里统一用 WebClient 且显式禁代理
+function New-WebClient {
+  $wc = New-Object System.Net.WebClient
+  try { $wc.Proxy = $null } catch { }
+  $wc.Headers.Add("User-Agent", "5003-rrt-installer")
+  return $wc
+}
+function Fetch-Text([string]$url) {
+  $wc = New-WebClient
+  try { return $wc.DownloadString($url) } finally { $wc.Dispose() }
+}
+function Fetch-File([string]$url, [string]$out) {
+  $wc = New-WebClient
+  try { $wc.DownloadFile($url, $out) } finally { $wc.Dispose() }
+}
+
+if (-not $BaseUrl) { $BaseUrl = "https://raw.githubusercontent.com/Samwang-afk/5003-rrt/main" }
 $BaseUrl = $BaseUrl.TrimEnd('/')
 if (-not $InstallDir) { $InstallDir = Join-Path $env:LOCALAPPDATA "5003-rrt" }
 if (-not (Test-Path $InstallDir)) { New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null }
@@ -59,10 +77,10 @@ if (-not $nodeExe) {
   if (-not (Test-Path $nodeExe)) {
     $tmp = Join-Path $env:TEMP $zipName
     Say ".." ("下载便携 Node " + $NodeVersion + " (" + $arch + ")")
-    try { Invoke-WebRequest -UseBasicParsing -Uri ("https://nodejs.org/dist/$NodeVersion/$zipName") -OutFile $tmp }
+    try { Fetch-File ("https://nodejs.org/dist/$NodeVersion/$zipName") $tmp }
     catch { Die ("下载 Node 失败：" + $_.Exception.Message + "。可手动装 Node 18+ 后重跑。") }
     try {
-      $sums = (Invoke-WebRequest -UseBasicParsing -Uri ("https://nodejs.org/dist/$NodeVersion/SHASUMS256.txt")).Content
+      $sums = Fetch-Text ("https://nodejs.org/dist/$NodeVersion/SHASUMS256.txt")
       $line = ($sums -split "`n" | Where-Object { $_ -match [regex]::Escape($zipName) } | Select-Object -First 1)
       if ($line) {
         $want = ($line -split '\s+')[0].ToUpper()
@@ -81,14 +99,13 @@ if (-not $nodeExe) {
 # ── 2. 下载工具
 $mjs = Join-Path $InstallDir "5003-rrt.mjs"
 Say ".." "下载 5003-rrt.mjs"
-try { Invoke-WebRequest -UseBasicParsing -Uri ("$BaseUrl/5003-rrt.mjs") -OutFile $mjs }
+try { Fetch-File ("$BaseUrl/5003-rrt.mjs") $mjs }
 catch { Die ("下载工具失败：" + $_.Exception.Message) }
 
 # ── 3. 校验
 Say ".." "校验 SHA256"
 try {
-  $sumsRaw = (Invoke-WebRequest -UseBasicParsing -Uri ("$BaseUrl/SHA256SUMS")).Content
-  if ($sumsRaw -is [byte[]]) { $sums = [System.Text.Encoding]::UTF8.GetString($sumsRaw) } else { $sums = [string]$sumsRaw }
+  $sums = Fetch-Text ("$BaseUrl/SHA256SUMS")
   $line = ($sums -split "`n" | Where-Object { $_ -match "5003-rrt\.mjs" } | Select-Object -First 1)
   if ($line) {
     $want = ($line -split '\s+')[0].ToUpper()
@@ -103,7 +120,9 @@ try {
 
 # ── 4. 启动器
 $cmdPath = Join-Path $InstallDir "5003-rrt.cmd"
-$body = "@echo off`r`nchcp 65001 >nul`r`n`"$nodeExe`" `"$mjs`" %*`r`n"
+$nl = [Environment]::NewLine
+$q = [char]34
+$body = "@echo off" + $nl + "chcp 65001 >nul" + $nl + $q + $nodeExe + $q + " " + $q + $mjs + $q + " %*" + $nl
 [System.IO.File]::WriteAllText($cmdPath, $body, (New-Object System.Text.UTF8Encoding($false)))
 Say "ok" ("启动器：" + $cmdPath) "Green"
 
@@ -129,5 +148,5 @@ if (-not $SkipSelfTest) {
 Write-Host ""
 Write-Host "  安装完成。新开一个终端后直接运行：" -ForegroundColor Cyan
 Write-Host "    5003-rrt" -ForegroundColor White
-Write-Host ("  或立刻试： & `"" + $cmdPath + "`" --help") -ForegroundColor DarkGray
+Write-Host ("  或立刻试：" + $cmdPath + " --help") -ForegroundColor DarkGray
 Write-Host ""
