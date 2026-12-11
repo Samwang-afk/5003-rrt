@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 5003 RRT · macOS / Linux 一键安装
-#   curl -fsSL https://raw.githubusercontent.com/OWNER/REPO/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/Samwang-afk/5003-rrt/main/install.sh | bash
 # 可选：RRT_BASE_URL=http://127.0.0.1:8080 RRT_INSTALL_DIR=/tmp/rrt ./install.sh
 set -euo pipefail
 
@@ -8,6 +8,11 @@ BASE_URL="${RRT_BASE_URL:-https://raw.githubusercontent.com/Samwang-afk/5003-rrt
 INSTALL_DIR="${RRT_INSTALL_DIR:-$HOME/.local/share/5003-rrt}"
 BIN_DIR="${RRT_BIN_DIR:-$HOME/.local/bin}"
 NODE_VERSION="${RRT_NODE_VERSION:-v22.14.0}"
+
+# schannel 版 curl（Windows/Git-bash）需要关掉吊销检查，否则偶发握手失败
+CURL_OPTS=""
+if curl --ssl-no-revoke --version >/dev/null 2>&1; then CURL_OPTS="--ssl-no-revoke"; fi
+FETCH="curl -fsSL --retry 3 --retry-delay 2 $CURL_OPTS"
 
 c_ok="\033[32m"; c_warn="\033[33m"; c_err="\033[31m"; c_dim="\033[90m"; c_off="\033[0m"
 if [ ! -t 1 ]; then c_ok=""; c_warn=""; c_err=""; c_dim=""; c_off=""; fi
@@ -51,9 +56,9 @@ if [ -z "$NODE_BIN" ]; then
     say ".." "下载便携 Node ${NODE_VERSION} (${plat}-${cpu})"
     url="https://nodejs.org/dist/${NODE_VERSION}/${pkg}.tar.gz"
     tmp="$(mktemp -t rrt-node).tar.gz"
-    curl -fsSL "$url" -o "$tmp" || die "下载 Node 失败：$url"
+    $FETCH "$url" -o "$tmp" || die "下载 Node 失败：$url"
     # 尽力校验官方 SHASUMS256.txt
-    if sums="$(curl -fsSL "https://nodejs.org/dist/${NODE_VERSION}/SHASUMS256.txt" 2>/dev/null)"; then
+    if sums="$($FETCH "https://nodejs.org/dist/${NODE_VERSION}/SHASUMS256.txt" 2>/dev/null)"; then
       want="$(printf '%s\n' "$sums" | grep " ${pkg}.tar.gz$" | awk '{print $1}' | head -1)"
       if [ -n "$want" ]; then
         got="$(if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$tmp" | sed 's/^\\//' | cut -c1-64; else sha256sum "$tmp" | cut -c1-64; fi)"
@@ -73,11 +78,11 @@ fi
 # ── 2. 下载
 MJS="$INSTALL_DIR/5003-rrt.mjs"
 say ".." "下载 5003-rrt.mjs"
-curl -fsSL "$BASE_URL/5003-rrt.mjs" -o "$MJS" || die "下载工具失败：$BASE_URL/5003-rrt.mjs"
+$FETCH "$BASE_URL/5003-rrt.mjs" -o "$MJS" || die "下载工具失败：$BASE_URL/5003-rrt.mjs"
 
 # ── 3. 校验
 say ".." "校验 SHA256"
-if sums="$(curl -fsSL "$BASE_URL/SHA256SUMS" 2>/dev/null)"; then
+if sums="$($FETCH "$BASE_URL/SHA256SUMS" 2>/dev/null)"; then
   want="$(printf '%s\n' "$sums" | grep "5003-rrt.mjs$" | awk '{print $1}' | head -1)"
   if [ -n "${want:-}" ]; then
     got="$("$NODE_BIN" -e "const c=require('crypto'),f=require('fs');process.stdout.write(c.createHash('sha256').update(f.readFileSync(process.argv[1])).digest('hex'))" "$MJS")"
