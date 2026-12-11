@@ -4,7 +4,7 @@
 # 可选：RRT_BASE_URL=http://127.0.0.1:8080 RRT_INSTALL_DIR=/tmp/rrt ./install.sh
 set -euo pipefail
 
-BASE_URL="${RRT_BASE_URL:-https://raw.githubusercontent.com/OWNER/REPO/main}"
+BASE_URL="${RRT_BASE_URL:-https://raw.githubusercontent.com/Samwang-afk/5003-rrt/main}"
 INSTALL_DIR="${RRT_INSTALL_DIR:-$HOME/.local/share/5003-rrt}"
 BIN_DIR="${RRT_BIN_DIR:-$HOME/.local/bin}"
 NODE_VERSION="${RRT_NODE_VERSION:-v22.14.0}"
