@@ -6,7 +6,7 @@
 - 平台：Windows / macOS / Linux
 - 安全：只调用只读 API（info / list / download / checkpermission / search），不写目标；口令不落盘
 
-## 一条命令安装
+## 下载（离线包，内置 Node 运行时）`n`nhttps://github.com/Samwang-afk/5003-rrt/releases/latest`n`n| 平台 | 文件 | 说明 |`n|---|---|---|`n| Windows x64 | `5003-rrt-windows-x64.zip` | 解压双击 `5003-rrt.cmd` |`n| macOS ARM64 | `5003-rrt-macos-arm64.tar.gz` | 解压双击 `安装.command`（可在 Mac 上用 `make-dmg.sh` 转 dmg） |`n`n## 一条命令安装
 
 把 `<OWNER>/<REPO>` 换成你发布后的仓库路径。
 
